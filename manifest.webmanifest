@@ -1,0 +1,9 @@
+{
+  "name": "东京6天5晚行程",
+  "short_name": "东京行程",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f6f7fb",
+  "theme_color": "#f6f7fb",
+  "lang": "zh-CN"
+}
