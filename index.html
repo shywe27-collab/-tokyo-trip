@@ -26,7 +26,7 @@ main{padding:10px 18px}.dayhead{background:white;border:1px solid #e5e8ef;border
 <div class="app">
 <header class="hero"><small>TOKYO TRIP · 2026</small><h1>东京 6天5晚 · 地图导航版</h1><p>选择日期查看整天行程；点击蓝色地点可直接打开地图导航，点击行程卡片可查看详细攻略。</p></header>
 <nav class="days" id="days"></nav>
-<main><section class="dayhead" id="dayhead"></section><section class="timeline" id="timeline"></section><div class="hint">📍 点击地点直接导航 · 点击卡片查看详细攻略</div></main>
+<main><section class="dayhead" id="dayhead"></section><section class="timeline" id="timeline"></section><div class="hint">📍 地点已按 Apple Maps POI / 日文地址校正 · 点击卡片查看详细攻略</div></main>
 </div>
 <div class="backdrop" id="backdrop"><div class="sheet"><div class="handle"></div><button class="close" id="close">×</button><div id="detail"></div></div></div>
 <script>
@@ -38,10 +38,58 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&
 const q=x=>encodeURIComponent(x.place||x.name||'');
 const mode=x=>(x.transport||'').includes('步行')?'walking':'transit';
 const gurl=x=>`https://www.google.com/maps/dir/?api=1&destination=${q(x)}&travelmode=${mode(x)}`;
-const aurl=x=>`https://maps.apple.com/?daddr=${q(x)}&dirflg=${mode(x)==='walking'?'w':'r'}`;
+const APPLE_URLS={
+  "Narita International Airport":"https://maps.apple.com/place?place-id=IAB50389A6079F824",
+  "Tokyo DisneySea":"https://maps.apple.com/place?auid=15925128163749947434&lsp=9902",
+  "Mediterranean Harbor, Tokyo DisneySea":"https://maps.apple.com/place?auid=15925128163749947434&lsp=9902",
+  "Senso-ji Temple, Tokyo":"https://maps.apple.com/place?place-id=I24702A862C9B16DC",
+  "Kaminarimon Gate, Tokyo":"https://maps.apple.com/place?auid=15328557705428814281&lsp=9902",
+  "Meiji Jingu, Tokyo":"https://maps.apple.com/place?place-id=I65EB06A821AE2921",
+  "Takeshita Street, Harajuku, Tokyo":"https://maps.apple.com/place?place-id=IF7448136384BEF63",
+  "Hachiko Memorial Statue, Tokyo":"https://maps.apple.com/place?place-id=IE3055B0229FAF6CF",
+  "Shibuya Scramble Crossing, Tokyo":"https://maps.apple.com/place?auid=4837797202398114101",
+  "SHIBUYA SKY, Tokyo":"https://maps.apple.com/place?auid=2778791488454570088&lsp=9902",
+  "Omoide Yokocho, Shinjuku, Tokyo":"https://maps.apple.com/place?place-id=IADC3A1937892732B",
+  "Kamakura Station, Kanagawa":"https://maps.apple.com/place?place-id=I9C8C47C80A3C06D3",
+  "Kamakurakoko-mae Station, Kanagawa":"https://maps.apple.com/place?place-id=I24F74AA90C7F400A",
+  "Enoshima Shrine, Kanagawa":"https://maps.apple.com/place?place-id=I6F153E3B817B30B1",
+  "Enoshima, Kanagawa":"https://maps.apple.com/place?auid=9525957030871196149&lsp=9902",
+  "Akihabara Radio Kaikan, Tokyo":"https://maps.apple.com/place?place-id=IFB9B801622FB08BA",
+  "Animate Akihabara, Tokyo":"https://maps.apple.com/place?place-id=I710E2866E5346EEA",
+  "Yodobashi Akiba, Tokyo":"https://maps.apple.com/place?place-id=I7628AF4B810CC51E",
+  "Tokyo Character Street, Tokyo":"https://maps.apple.com/place?place-id=I7AF3C48CB4C871A9",
+  "Tokyo Station, Tokyo":"https://maps.apple.com/place?place-id=I78E51C9F47CC4F7B"
+};
+const APPLE_TARGETS={
+  "Narita Airport Keisei Skyliner":"成田空港駅 京成スカイライナー, 千葉県成田市",
+  "Nippori Station, Tokyo":"日暮里駅, 東京都荒川区",
+  "JR Nippori Station":"JR日暮里駅, 東京都荒川区",
+  "Shinjuku Station, Tokyo":"新宿駅, 東京都新宿区",
+  "Kabukicho, Shinjuku, Tokyo":"歌舞伎町, 東京都新宿区",
+  "Komagome Station, Tokyo":"駒込駅, 東京都豊島区",
+  "Tokyo Station Keiyo Line":"東京駅 京葉線, 東京都千代田区",
+  "Asakusa Station, Tokyo":"浅草駅, 東京都台東区",
+  "Harajuku Station, Tokyo":"原宿駅, 東京都渋谷区",
+  "Omotesando, Tokyo":"表参道, 東京都渋谷区",
+  "Shibuya Station, Tokyo":"渋谷駅, 東京都渋谷区",
+  "Fujisawa Station, Kanagawa":"藤沢駅, 神奈川県藤沢市",
+  "Enoshima Station, Kanagawa":"江ノ島駅, 神奈川県藤沢市",
+  "Enoshima Benten Bridge, Kanagawa":"江の島弁天橋, 神奈川県藤沢市",
+  "Enoshima Sea Candle, Kanagawa":"江の島シーキャンドル, 神奈川県藤沢市",
+  "Akihabara Station, Tokyo":"秋葉原駅, 東京都千代田区",
+  "Ginza Station, Tokyo":"銀座駅, 東京都中央区",
+  "Ginza 4-chome, Tokyo":"銀座四丁目交差点, 東京都中央区",
+  "Tokyo Station, Tokyo":"東京駅, 東京都千代田区",
+  "東京都文京区本駒込5丁目43-2":"東京都文京区本駒込5丁目43-2"
+};
+const aurl=x=>{
+  if(APPLE_URLS[x.place]) return APPLE_URLS[x.place];
+  const target=APPLE_TARGETS[x.place]||x.place||x.name||'';
+  return `https://maps.apple.com/?daddr=${encodeURIComponent(target)}&dirflg=${mode(x)==='walking'?'w':'r'}`;
+};
 function renderDays(){days.innerHTML=DATA.map((d,i)=>`<button data-i="${i}" class="${i===idx?'active':''}"><b>${esc(d.date)}</b><span>${esc(d.weekday)}</span></button>`).join('');days.querySelectorAll('button').forEach(b=>b.onclick=()=>{idx=+b.dataset.i;render();b.scrollIntoView({behavior:'smooth',inline:'center',block:'nearest'})})}
 function render(){const d=DATA[idx];renderDays();head.innerHTML=`<div class="tag">${esc(d.date)} · ${esc(d.weekday)}</div><h2>${esc(d.title)}</h2><p>${esc(d.summary)}</p>`;timeline.innerHTML=d.items.map((x,i)=>`<article class="item"><div class="dot"></div><button class="card" data-i="${i}"><div class="time">${esc(x.time)}</div><div class="name">${esc(x.name)}</div><div class="chips"><a class="mapchip" href="${gurl(x)}" target="_blank" rel="noopener" data-map="1">📍 ${esc(x.place)}</a><span class="chip">🚆 ${esc(x.transport)}</span><span class="chip">⏱ ${esc(x.duration)}</span></div></button></article>`).join('');timeline.querySelectorAll('.card').forEach(b=>b.onclick=e=>{if(e.target.closest('[data-map]'))return;openItem(+b.dataset.i)})}
-function openItem(i){const x=DATA[idx].items[i],d=DATA[idx];detail.innerHTML=`<div class="kicker">${esc(d.date)} · ${esc(x.time)}</div><h3>${esc(x.name)}</h3><div class="place">📍 ${esc(x.place)}</div><div class="grid"><div class="info"><b>建议交通</b><span>${esc(x.transport)}</span></div><div class="info"><b>建议停留</b><span>${esc(x.duration)}</span></div></div><div class="section"><h4>一键导航</h4><div class="mapactions"><a class="mapbtn google" href="${gurl(x)}" target="_blank" rel="noopener">Google 地图</a><a class="mapbtn apple" href="${aurl(x)}" target="_blank" rel="noopener">Apple 地图</a></div></div><div class="section"><h4>建议路线</h4><div class="route">${esc(x.route)}</div></div><div class="section"><h4>行程攻略</h4><p>${esc(x.detail)}</p></div>`;backdrop.classList.add('open');document.body.style.overflow='hidden'}
+function openItem(i){const x=DATA[idx].items[i],d=DATA[idx];detail.innerHTML=`<div class="kicker">${esc(d.date)} · ${esc(x.time)}</div><h3>${esc(x.name)}</h3><div class="place">📍 ${esc(x.place)}</div><div class="grid"><div class="info"><b>建议交通</b><span>${esc(x.transport)}</span></div><div class="info"><b>建议停留</b><span>${esc(x.duration)}</span></div></div><div class="section"><h4>一键导航</h4><div class="mapactions"><a class="mapbtn google" href="${gurl(x)}" target="_blank" rel="noopener">Google 地图</a><a class="mapbtn apple" href="${aurl(x)}" target="_blank" rel="noopener">Apple 地图 / 路线</a></div></div><div class="section"><h4>建议路线</h4><div class="route">${esc(x.route)}</div></div><div class="section"><h4>行程攻略</h4><p>${esc(x.detail)}</p></div>`;backdrop.classList.add('open');document.body.style.overflow='hidden'}
 function closeSheet(){backdrop.classList.remove('open');document.body.style.overflow=''}
 document.getElementById('close').onclick=closeSheet;backdrop.onclick=e=>{if(e.target===backdrop)closeSheet()};document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});render();
 </script>
